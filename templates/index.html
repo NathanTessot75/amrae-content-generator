@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AMRAE — Générateur de contenus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f7f8fa;
+      color: #1a2a3a;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── PANEL BRAND ─────────────────────────────── */
+    .panel-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #e8edf4;
+      flex-shrink: 0;
+    }
+    .panel-brand-logo { height: 34px; width: auto; display: block; }
+    .panel-brand-sep {
+      width: 1px; height: 20px;
+      background: #e3e8f0;
+      flex-shrink: 0;
+    }
+    .panel-brand-label {
+      font-size: 11px;
+      color: #b0bec8;
+      font-weight: 400;
+      line-height: 1.4;
+      letter-spacing: 0.1px;
+    }
+
+    /* ── LAYOUT ──────────────────────────────────── */
+    .main { flex: 1; display: flex; overflow: hidden; }
+
+    /* ── LEFT PANEL ──────────────────────────────── */
+    .left-panel {
+      width: 340px;
+      min-width: 340px;
+      background: white;
+      border-right: 1px solid #e3e8f0;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 28px 28px;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .panel-section-title {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+
+    .left-panel textarea {
+      width: 100%;
+      height: 310px;
+      border: 1.5px solid #e3e8f0;
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 13px;
+      font-family: inherit;
+      line-height: 1.65;
+      color: #1a2a3a;
+      resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      background: #fafbfd;
+    }
+    .left-panel textarea:focus {
+      outline: none;
+      border-color: #1c3557;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(28,53,87,0.08);
+    }
+    .left-panel textarea::placeholder { color: #c1ccd8; font-size: 12.5px; }
+
+    .generate-btn {
+      width: 100%;
+      padding: 14px 20px;
+      background: #1c3557;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(28,53,87,0.25);
+    }
+    .generate-btn:hover:not(:disabled) {
+      background: #163048;
+      box-shadow: 0 4px 16px rgba(28,53,87,0.35);
+    }
+    .generate-btn:active:not(:disabled) { transform: scale(0.98); }
+    .generate-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .btn-arrow { transition: transform 0.2s; font-style: normal; }
+    .generate-btn:hover:not(:disabled) .btn-arrow { transform: translateX(4px); }
+
+    .error-box {
+      background: #fff5f5;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+      color: #b91c1c;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .loading-row {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #e3e8f0;
+      border-top-color: #1c3557;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .shortcut-hint { font-size: 11px; color: #c1ccd8; text-align: center; }
+    .shortcut-hint kbd {
+      font-family: inherit; font-size: 10.5px;
+      background: #f4f7fb; border: 1px solid #e3e8f0;
+      border-radius: 4px; padding: 1px 6px; color: #64748b;
+    }
+
+    /* ── RIGHT PANEL ─────────────────────────────── */
+    .right-panel {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; min-width: 0;
+      background: white;
+    }
+
+    /* ── TABS — underline style ──────────────────── */
+    .tabs {
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      flex-shrink: 0;
+      background: white;
+      border-bottom: 1px solid #e8edf4;
+    }
+    .tab-btn {
+      padding: 15px 18px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.1px;
+    }
+    .tab-btn:hover { color: #1c3557; }
+    .tab-btn.active {
+      color: #1c3557;
+      border-bottom-color: #1c3557;
+      font-weight: 600;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    /* ── TAB CONTENT ─────────────────────────────── */
+    .tab-content {
+      flex: 1; overflow-y: auto;
+      padding: 32px 36px;
+      background: white;
+      border-top: none;
+      margin: 0;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ── EMPTY STATE ─────────────────────────────── */
+    .empty-state {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 360px; text-align: center; gap: 16px;
+    }
+    .empty-icon {
+      width: 52px; height: 52px; border-radius: 14px;
+      background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .empty-icon svg { opacity: 0.28; }
+    .empty-state strong {
+      display: block; font-size: 15px; font-weight: 600;
+      color: #94a3b8; margin-bottom: 4px;
+    }
+    .empty-state p { font-size: 13.5px; color: #b0bec8; line-height: 1.7; }
+
+    /* ── TEXT OUTPUT ─────────────────────────────── */
+    .output-toolbar {
+      display: flex; justify-content: flex-end; margin-bottom: 14px;
+    }
+    .action-btn {
+      padding: 7px 16px;
+      background: white;
+      border: 1.5px solid #e3e8f0;
+      border-radius: 8px;
+      font-size: 12.5px; font-weight: 500; font-family: inherit;
+      cursor: pointer; color: #3a5068;
+      transition: all 0.15s;
+    }
+    .action-btn:hover { border-color: #1c3557; color: #1c3557; background: #f8fafc; }
+    .action-btn.success { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+
+    .text-box {
+      background: #fafbfd;
+      border: 1.5px solid #e8edf4;
+      border-radius: 12px;
+      padding: 28px 32px;
+      font-size: 13.5px;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      color: #1a2a3a;
+    }
+
+    /* ── VISUAL OUTPUT ───────────────────────────── */
+    .visual-toolbar {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 24px;
+    }
+    .export-btn {
+      padding: 9px 20px;
+      background: #1c3557; color: white;
+      border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 500; font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      box-shadow: 0 2px 6px rgba(28,53,87,0.2);
+    }
+    .export-btn:hover { background: #163048; box-shadow: 0 4px 12px rgba(28,53,87,0.3); }
+    .export-note { font-size: 11.5px; color: #b0bec8; }
+
+    /* ── PHOTO ZONES ─────────────────────────────── */
+    .photo-zones-list { display: flex; flex-direction: column; gap: 7px; }
+    .photo-zone {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      background: #fafbfd;
+      border: 1.5px solid #e3e8f0;
+      border-radius: 10px;
+      transition: border-color 0.2s;
+    }
+    .pz-avatar {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: white;
+      overflow: hidden;
+    }
+    .pz-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .pz-info { flex: 1; min-width: 0; }
+    .pz-name {
+      font-size: 11.5px; font-weight: 600; color: #1a2a3a;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pz-role { font-size: 10px; color: #94a3b8; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }
+    .pz-drop {
+      width: 32px; height: 32px; border-radius: 8px;
+      border: 1.5px dashed #c1ccd8;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
+      transition: all 0.15s; color: #94a3b8;
+    }
+    .pz-drop:hover, .pz-drop.dragover { border-color: #1c3557; color: #1c3557; background: #f0f4f8; }
+    .pz-drop.done { border-color: #86efac; background: #f0fdf4; color: #16a34a; border-style: solid; }
+
+    /* ── CROP MODAL ──────────────────────────────── */
+    .crop-modal {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(10,20,35,0.72);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .crop-box {
+      background: white; border-radius: 16px;
+      padding: 24px; width: 500px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+    }
+    .crop-box-title {
+      font-size: 15px; font-weight: 600; color: #1a2a3a; margin-bottom: 16px;
+    }
+    .crop-img-wrap {
+      width: 100%; height: 320px; background: #111827; border-radius: 10px; overflow: hidden;
+    }
+    .crop-img-wrap img { display: block; max-width: 100%; }
+    .crop-preview-wrap {
+      display: flex; align-items: center; gap: 16px; margin-top: 14px;
+    }
+    .crop-preview-circle {
+      width: 72px; height: 72px; border-radius: 50%; overflow: hidden;
+      border: 2px solid #e3e8f0; flex-shrink: 0;
+    }
+    .crop-preview-label { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+    .crop-preview-label strong { display: block; color: #1a2a3a; font-size: 13px; margin-bottom: 2px; }
+    .crop-actions {
+      display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end;
+    }
+    .crop-cancel {
+      padding: 9px 18px; background: white; border: 1.5px solid #e3e8f0;
+      border-radius: 8px; font-size: 13px; font-weight: 500; font-family: inherit;
+      cursor: pointer; color: #64748b; transition: all 0.15s;
+    }
+    .crop-cancel:hover { border-color: #94a3b8; }
+    .crop-confirm {
+      padding: 9px 22px; background: #1c3557; color: white;
+      border: none; border-radius: 8px; font-size: 13px; font-weight: 600; font-family: inherit;
+      cursor: pointer; box-shadow: 0 2px 8px rgba(28,53,87,0.25);
+      transition: background 0.15s;
+    }
+    .crop-confirm:hover { background: #163048; }
+
+    /* ════════════════════════════════════════════════
+       AMRAE CARD TEMPLATE — white editorial redesign
+    ════════════════════════════════════════════════ */
+    #amrae-card-wrapper {
+      display: inline-block;
+      box-shadow: 0 2px 8px rgba(28,53,87,0.08), 0 12px 40px rgba(28,53,87,0.12);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .amrae-card {
+      width: 800px;
+      background: white;
+      border-top: 5px solid #1c3557;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 40px 22px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .amrae-card::before, .amrae-card::after { display: none; }
+    .card-deco { display: none; }
+
+    /* ── Card header ── */
+    .card-header { margin-bottom: 16px; }
+
+    .card-meta {
+      display: flex; align-items: center; gap: 6px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .card-tag {
+      font-size: 9px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: #1c3557;
+      background: #eef3f9; padding: 3px 9px; border-radius: 3px;
+    }
+    .card-meta-sep { color: #cbd5e1; font-size: 16px; margin: 0 2px; line-height: 1; }
+    .card-meta-type {
+      font-size: 10px; font-weight: 500; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+
+    .card-title {
+      font-size: 21px; font-weight: 800; color: #1c3557;
+      text-transform: uppercase; letter-spacing: 0.2px; line-height: 1.15;
+      margin-bottom: 7px;
+    }
+    .card-subtitle {
+      font-size: 12.5px; color: #64748b; font-style: italic; letter-spacing: 0.1px;
+    }
+    .card-rule { display: none; }
+
+    /* ── Divider ── */
+    .card-divider { height: 1px; background: #e8edf4; margin: 16px 0; }
+
+    /* ── Speakers on white ── */
+    .card-speakers { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .speakers-row { display: flex; gap: 0; justify-content: center; width: 100%; }
+
+    .speaker-card {
+      background: none; border: none; backdrop-filter: none;
+      flex: 1; padding: 0 12px;
+      text-align: center; border-radius: 0;
+      display: flex; flex-direction: column; align-items: center;
+      border-right: 1px solid #f0f4f8;
+    }
+    .speaker-card:last-child { border-right: none; }
+
+    .speaker-label {
+      font-size: 7.5px; font-weight: 700; letter-spacing: 1.6px;
+      color: #94a3b8; text-transform: uppercase;
+      margin-bottom: 10px; border: none; padding: 0;
+    }
+    .speaker-avatar {
+      width: 68px; height: 68px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 700; color: white;
+      letter-spacing: 1px; margin-bottom: 11px; flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+    .speaker-name {
+      font-size: 10.5px; font-weight: 800; color: #1c3557;
+      text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3; margin-bottom: 4px;
+    }
+    .speaker-role { font-size: 9px; color: #64748b; line-height: 1.4; margin-bottom: 4px; }
+    .speaker-company {
+      font-size: 9.5px; font-weight: 700; color: #1c3557;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+
+    /* ── Footer ── */
+    .card-footer-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 14px; margin-top: 14px;
+      border-top: 1px solid #e8edf4;
+    }
+    .card-footer { color: #64748b; font-size: 12px; letter-spacing: 0.5px; font-weight: 500; }
+    .card-logo { height: 40px; width: auto; }
+
+    /* ── 2-row layout ── */
+    .layout-2row { padding: 22px 32px 18px; }
+    .layout-2row .card-title { font-size: 16px; }
+    .layout-2row .speaker-card { padding: 0 7px; }
+    .layout-2row .speaker-avatar { width: 50px; height: 50px; font-size: 16px; margin-bottom: 7px; }
+    .layout-2row .speaker-label { font-size: 7px; margin-bottom: 7px; }
+    .layout-2row .speaker-name { font-size: 9px; }
+    .layout-2row .speaker-role { font-size: 8px; margin-bottom: 2px; }
+    .layout-2row .speaker-company { font-size: 8px; }
+    .layout-2row .card-footer { font-size: 11px; }
+    .layout-2row .card-logo { height: 32px; }
+  </style>
+</head>
+<body>
+
+  <div class="main">
+
+    <!-- LEFT: INPUT -->
+    <div class="left-panel">
+
+      <div class="panel-brand">
+        <img src="/static/logo-amrae.png" alt="AMRAE" class="panel-brand-logo">
+        <div class="panel-brand-sep"></div>
+        <span class="panel-brand-label">Générateur de contenus<br>événementiels</span>
+      </div>
+
+      <div>
+        <div class="panel-section-title">Informations de l'événement</div>
+        <textarea id="raw-input" placeholder="Collez ici les informations brutes transmises par l'AMRAE :
+
+Date, titre, durée, lieu, format, thème, modérateur, intervenants..."></textarea>
+      </div>
+
+      <div class="error-box" id="error-box"></div>
+
+      <button class="generate-btn" id="generate-btn" onclick="generate()">
+        Générer le contenu
+        <span class="btn-arrow">→</span>
+      </button>
+
+      <div class="loading-row" id="loading-row">
+        <div class="spinner"></div>
+        <span>Génération en cours…</span>
+      </div>
+
+      <!-- PHOTO SECTION — apparaît après génération -->
+      <div id="photo-section" style="display:none">
+        <div class="panel-section-title" style="margin-bottom:10px">Photos des intervenants</div>
+        <div id="photo-zones-list" class="photo-zones-list"></div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: OUTPUT -->
+    <div class="right-panel">
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-btn-texte"  onclick="switchTab('texte')">Texte formaté</button>
+        <button class="tab-btn"        id="tab-btn-visuel" onclick="switchTab('visuel')">Visuel</button>
+      </div>
+
+      <div class="tab-content">
+
+        <!-- TAB TEXTE -->
+        <div class="tab-pane active" id="tab-texte">
+          <div class="empty-state" id="empty-texte">
+            <div class="empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1c3557" stroke-width="1.8">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
+              </svg>
+            </div>
+            <p><strong>Texte formaté</strong>Le texte de présentation de l'événement<br>apparaîtra ici après génération.</p>
+          </div>
+          <div id="texte-output" style="display:none">
+            <div class="output-toolbar">
+              <button class="action-btn" id="copy-texte-btn" onclick="copyText()">Copier le texte</button>
+            </div>
+            <div class="text-box" id="text-content"></div>
+          </div>
+        </div>
+
+        <!-- TAB VISUEL -->
+        <div class="tab-pane" id="tab-visuel">
+          <div class="empty-state" id="empty-visuel">
+            <div class="empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1c3557" stroke-width="1.8">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+            </div>
+            <p><strong>Visuel de l'événement</strong>La card illustrée apparaîtra ici après génération.<br>Vous pourrez l'exporter en PNG.</p>
+          </div>
+          <div id="visuel-output" style="display:none">
+            <div class="visual-toolbar">
+              <button class="export-btn" onclick="exportPNG()">Exporter en PNG</button>
+              <span class="export-note">Résolution 2× pour un rendu haute qualité</span>
+            </div>
+            <div id="amrae-card-wrapper"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AVATAR_COLORS = [
+      '#1e5fa8', '#c0392b', '#16a085', '#8e44ad',
+      '#e67e22', '#27ae60', '#2c3e50', '#d35400',
+      '#1a6b8a', '#6c3483', '#1e8449', '#7b241c',
+    ];
+
+    let currentData = null;
+    let allPeople   = [];
+    const personPhotos = {}; // index → base64 dataURL
+    let cropper = null;
+    let currentCropIndex = -1;
+
+    // ── TABS ──────────────────────────────────────
+    function switchTab(name) {
+      ['texte', 'visuel'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('active', t === name);
+        document.getElementById('tab-btn-' + t).classList.toggle('active', t === name);
+      });
+    }
+
+    // ── HELPERS ───────────────────────────────────
+    function showError(msg) {
+      const el = document.getElementById('error-box');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+    function hideError() {
+      document.getElementById('error-box').style.display = 'none';
+    }
+    function setLoading(on) {
+      document.getElementById('generate-btn').disabled = on;
+      document.getElementById('loading-row').style.display = on ? 'flex' : 'none';
+    }
+
+    // ── GENERATE ──────────────────────────────────
+    async function generate() {
+      const text = document.getElementById('raw-input').value.trim();
+      hideError();
+      if (!text) { showError('Veuillez saisir les informations de l\'événement.'); return; }
+
+      setLoading(true);
+      try {
+        const res = await fetch('/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const result = await res.json();
+        if (!res.ok || result.error) { showError(result.error || 'Erreur lors de la génération.'); return; }
+        currentData = result.data;
+        // Réinitialise les photos à chaque nouvelle génération
+        Object.keys(personPhotos).forEach(k => delete personPhotos[k]);
+        renderTexte(currentData);
+        renderCard(currentData);
+        renderPhotoZones();
+      } catch (err) {
+        showError('Erreur de connexion : ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // ── RENDER TEXT ───────────────────────────────
+    function renderTexte(data) {
+      document.getElementById('empty-texte').style.display = 'none';
+      document.getElementById('texte-output').style.display = 'block';
+      document.getElementById('text-content').textContent = data.generated_text || '';
+    }
+
+    // ── RENDER CARD ───────────────────────────────
+    function renderCard(data) {
+      document.getElementById('empty-visuel').style.display = 'none';
+      document.getElementById('visuel-output').style.display = 'block';
+
+      const people = [];
+      if (data.moderator?.name) people.push({ ...data.moderator, label: 'MODÉRATEUR' });
+      if (Array.isArray(data.speakers)) data.speakers.forEach(s => people.push({ ...s, label: 'INTERVENANT' }));
+      allPeople = people;
+
+      function card(p, i) {
+        const hasPhoto = !!personPhotos[i];
+        const avatarInner = hasPhoto
+          ? `<img src="${personPhotos[i]}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">`
+          : esc(p.initials || '?');
+        const avatarStyle = hasPhoto
+          ? `background:none;overflow:hidden`
+          : `background:${AVATAR_COLORS[i % AVATAR_COLORS.length]}`;
+        return `<div class="speaker-card">
+          <div class="speaker-label">${esc(p.label)}</div>
+          <div class="speaker-avatar" data-idx="${i}" style="${avatarStyle}">${avatarInner}</div>
+          <div class="speaker-name">${esc(p.name || '')}</div>
+          <div class="speaker-role">${esc(p.role || '')}</div>
+          <div class="speaker-company">${esc(p.company || '')}</div>
+        </div>`;
+      }
+
+      const multiRow = people.length > 6;
+      let speakersHTML;
+      if (!multiRow) {
+        speakersHTML = `<div class="card-speakers"><div class="speakers-row">${people.map(card).join('')}</div></div>`;
+      } else {
+        const mid = Math.ceil(people.length / 2);
+        speakersHTML = `<div class="card-speakers">
+          <div class="speakers-row">${people.slice(0, mid).map((p,i) => card(p,i)).join('')}</div>
+          <div class="speakers-row">${people.slice(mid).map((p,i) => card(p,i+mid)).join('')}</div>
+        </div>`;
+      }
+
+      const subtitle = data.subtitle
+        ? `<div class="card-rule"></div><div class="card-subtitle">« ${esc(data.subtitle)} »</div>`
+        : '<div class="card-rule"></div>';
+
+      const parts = [];
+      if (data.date) parts.push(esc(data.date));
+      if (data.time_start && data.time_end) parts.push(`${esc(data.time_start)} – ${esc(data.time_end)}`);
+      else if (data.time_start) parts.push(esc(data.time_start));
+      const footer = parts.join(' &nbsp;|&nbsp; ');
+
+      const tags = (data.categories || []).slice(0, 3)
+        .map(c => `<span class="card-tag">${esc(c)}</span>`).join('');
+      const metaType = data.event_type
+        ? `<span class="card-meta-sep">·</span><span class="card-meta-type">${esc(data.event_type)}</span>`
+        : '';
+      const subtitleHTML = data.subtitle
+        ? `<div class="card-subtitle">« ${esc(data.subtitle)} »</div>` : '';
+
+      document.getElementById('amrae-card-wrapper').innerHTML = `
+        <div class="amrae-card${multiRow ? ' layout-2row' : ''}">
+          <div class="card-header">
+            ${tags || metaType ? `<div class="card-meta">${tags}${metaType}</div>` : ''}
+            <div class="card-title">${esc(data.title || '')}</div>
+            ${subtitleHTML}
+          </div>
+          <div class="card-divider"></div>
+          ${speakersHTML}
+          <div class="card-footer-bar">
+            <div class="card-footer">${footer}</div>
+            <img src="/static/logo-amrae.png" class="card-logo" alt="AMRAE">
+          </div>
+        </div>`;
+    }
+
+    // ── PHOTO ZONES ───────────────────────────────
+    function renderPhotoZones() {
+      const section = document.getElementById('photo-section');
+      const list    = document.getElementById('photo-zones-list');
+      if (!allPeople.length) { section.style.display = 'none'; return; }
+      section.style.display = 'block';
+
+      list.innerHTML = allPeople.map((p, i) => {
+        const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
+        const hasPhoto = !!personPhotos[i];
+        const miniAvatar = hasPhoto
+          ? `<img src="${personPhotos[i]}">`
+          : esc(p.initials || '?');
+        const miniStyle = hasPhoto ? '' : `style="background:${color}"`;
+        return `
+          <div class="photo-zone" id="pzone-${i}">
+            <div class="pz-avatar" id="pzone-av-${i}" ${miniStyle}>${miniAvatar}</div>
+            <div class="pz-info">
+              <div class="pz-name">${esc(p.name || '')}</div>
+              <div class="pz-role">${esc(p.label || '')}</div>
+            </div>
+            <div class="pz-drop ${hasPhoto ? 'done' : ''}" id="pdrop-${i}"
+              title="Glisser une photo ou cliquer"
+              onclick="triggerFile(${i})"
+              ondragover="onDragOver(event,${i})"
+              ondragleave="onDragLeave(event,${i})"
+              ondrop="onDrop(event,${i})">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                ${hasPhoto
+                  ? '<polyline points="20 6 9 17 4 12"/>'
+                  : '<line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/>'}
+              </svg>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function triggerFile(i) {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = e => { if (e.target.files[0]) openCrop(e.target.files[0], i); };
+      inp.click();
+    }
+    function onDragOver(e, i)  { e.preventDefault(); document.getElementById('pdrop-'+i).classList.add('dragover'); }
+    function onDragLeave(e, i) { document.getElementById('pdrop-'+i).classList.remove('dragover'); }
+    function onDrop(e, i) {
+      e.preventDefault();
+      document.getElementById('pdrop-'+i).classList.remove('dragover');
+      const f = e.dataTransfer.files[0];
+      if (f && f.type.startsWith('image/')) openCrop(f, i);
+    }
+
+    // ── CROP ──────────────────────────────────────
+    function openCrop(file, i) {
+      currentCropIndex = i;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const modal = document.getElementById('crop-modal');
+        const img   = document.getElementById('crop-img');
+        const nameEl = document.getElementById('crop-person-name');
+        if (nameEl) nameEl.textContent = allPeople[i]?.name || '';
+        img.src = ev.target.result;
+        modal.style.display = 'flex';
+        img.onload = () => {
+          if (cropper) { cropper.destroy(); cropper = null; }
+          cropper = new Cropper(img, {
+            aspectRatio: 1, viewMode: 1, dragMode: 'move',
+            autoCropArea: 0.85,
+            preview: '#crop-preview-circle',
+          });
+        };
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function confirmCrop() {
+      if (!cropper) return;
+      const canvas = cropper.getCroppedCanvas({ width: 300, height: 300, fillColor: '#fff' });
+      const url = canvas.toDataURL('image/jpeg', 0.92);
+      personPhotos[currentCropIndex] = url;
+
+      // Mise à jour mini-avatar dans la zone photo
+      const av = document.getElementById('pzone-av-' + currentCropIndex);
+      if (av) { av.style.background = 'none'; av.innerHTML = `<img src="${url}">`; }
+      const drop = document.getElementById('pdrop-' + currentCropIndex);
+      if (drop) {
+        drop.classList.remove('dragover'); drop.classList.add('done');
+        drop.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>`;
+      }
+
+      // Mise à jour directe de l'avatar dans la card
+      const avatarEl = document.querySelector(`.speaker-avatar[data-idx="${currentCropIndex}"]`);
+      if (avatarEl) {
+        avatarEl.style.background = 'none';
+        avatarEl.style.overflow   = 'hidden';
+        avatarEl.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">`;
+      }
+      cancelCrop();
+    }
+
+    function cancelCrop() {
+      document.getElementById('crop-modal').style.display = 'none';
+      if (cropper) { cropper.destroy(); cropper = null; }
+      currentCropIndex = -1;
+    }
+
+    // ── COPY ──────────────────────────────────────
+    async function copyText() {
+      await navigator.clipboard.writeText(document.getElementById('text-content').textContent);
+      const btn = document.getElementById('copy-texte-btn');
+      btn.textContent = 'Copié';
+      btn.classList.add('success');
+      setTimeout(() => { btn.textContent = 'Copier le texte'; btn.classList.remove('success'); }, 2000);
+    }
+
+    // ── EXPORT PNG ────────────────────────────────
+    async function exportPNG() {
+      const card = document.querySelector('.amrae-card');
+      if (!card) return;
+      const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+      const slug = (currentData?.title || 'amrae').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').substring(0, 48);
+      const a = document.createElement('a');
+      a.download = `amrae-${slug}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    // ── ESCAPE ────────────────────────────────────
+    function esc(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Ctrl+Enter
+    document.getElementById('raw-input').addEventListener('keydown', e => {
+      if (e.ctrlKey && e.key === 'Enter') generate();
+    });
+  </script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+
+  <!-- CROP MODAL -->
+  <div id="crop-modal" class="crop-modal" style="display:none">
+    <div class="crop-box">
+      <div class="crop-box-title">Recadrer la photo — <span id="crop-person-name" style="color:#1c3557"></span></div>
+      <div class="crop-img-wrap">
+        <img id="crop-img" src="">
+      </div>
+      <div class="crop-preview-wrap">
+        <div class="crop-preview-circle" id="crop-preview-circle"></div>
+        <div class="crop-preview-label">
+          <strong>Aperçu</strong>
+          Ajustez le cadre pour recadrer<br>la photo en format carré.
+        </div>
+      </div>
+      <div class="crop-actions">
+        <button class="crop-cancel" onclick="cancelCrop()">Annuler</button>
+        <button class="crop-confirm" onclick="confirmCrop()">Valider</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
